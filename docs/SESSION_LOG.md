@@ -29,6 +29,43 @@ Agent: <which tool or model>   Phase: <number and name>
 
 ---
 
+## Session 1: 2026-12-09, Phase 0 skeleton
+Agent: Claude Sonnet 4.6 (Claude Code)   Phase: 0 - Skeleton
+
+### Done
+- Approved DESIGN.md (status changed from DRAFT to APPROVED on 2026-12-09)
+- Created full folder layout: app/, app/web/templates/, app/web/static/, tests/
+- requirements.txt (fastapi, uvicorn, jinja2, python-multipart, aiofiles, pytest, httpx)
+- pyproject.toml with pytest pythonpath = ["."]
+- app/config.py: all settings via environment variables with sensible defaults
+- app/schema.sql: all tables from DESIGN (videos, cues, cues_fts with FTS5 triggers, topics, cue_topics, qa, decisions, voice_versions, names, history, upload_log)
+- app/db.py: init_db(), get_db() context manager, creates data/ directory on first use
+- app/main.py: lifespan calling init_db, 7 tab routes + home redirect
+- base.html: tab bar, header, light/dark theme toggle (FOUC-free inline script), no JS framework
+- 7 tab templates extending base.html, all showing empty states
+- style.css: violet accent, CSS variables for light/dark, Sora/IBM Plex fonts via Google Fonts with system font fallback for offline use
+- tests/test_smoke.py: 2 tests (all tabs return 200; root redirects to /library)
+- Updated README Quick start and AGENTS.md Commands sections
+- git init, first commit b1ef729
+
+### Pending
+- Phase 1: SRT parser, duplicate detection, library page, FTS5 search, search page, history
+- Write Phase 1 task list at the bottom of its section in PLAN.md before starting
+
+### Issues
+- Starlette 1.10.0 (installed with fastapi 0.166.0) changed TemplateResponse to require request= and name= as kwargs; the old positional (name, context-dict) API throws TypeError. Fixed in main.py.
+- FastAPI 0.166.0 / Starlette 1.10.0 warn that httpx is deprecated for TestClient; install httpx2. Not blocking now, but Phase 1 should switch the test dependency or suppress the warning.
+
+### Decisions
+- Used Google Fonts @import with system font fallbacks rather than shipping font files, so the app works offline (system fonts) without extra setup. Font files can be downloaded and hosted locally later.
+- DB_PATH read from app.config at import time; tests patch app.db.DB_PATH directly after reloading config. Good enough for Phase 0; Phase 1 should introduce a proper conftest fixture.
+
+### State
+- Tests: 2 passed / 0 failed (pytest 9.2.0, Python 3.12.6)
+- Last commit: b1ef729 "Phase 0: skeleton app, schema, smoke tests"
+
+---
+
 ## Session 0: 2026-12-09, planning
 Agent: Claude (chat)   Phase: before Phase 0
 

@@ -12,7 +12,7 @@ Rules for using this file
 
 | Phase | Name | Status | Needs from Arka |
 |---|---|---|---|
-| 0 | Skeleton | not started | Python version |
+| 0 | Skeleton | done | - |
 | 1 | Library and search, no AI | not started | nothing |
 | 2 | Local model: titles, topics, names | not started | RAM, GPU, OS |
 | 3 | Knowledge, decisions, voice history | not started | nothing |
@@ -22,27 +22,27 @@ Rules for using this file
 
 ## Phase 0: skeleton (about 1 session)
 
-- [ ] Folder layout from DESIGN section 5, `requirements.txt`, virtual environment steps in README
-- [ ] FastAPI app that serves a home page with the tab bar and light and dark theme
-- [ ] `app/db.py` with schema creation and simple migrations
-- [ ] `pytest` runs with one passing test
-- [ ] `git init`, first commit
-- [ ] Update AGENTS.md "Commands" with the real run and test commands
+- [x] Folder layout from DESIGN section 5, `requirements.txt`, virtual environment steps in README
+- [x] FastAPI app that serves a home page with the tab bar and light and dark theme
+- [x] `app/db.py` with schema creation and simple migrations
+- [x] `pytest` runs with one passing test
+- [x] `git init`, first commit
+- [x] Update AGENTS.md "Commands" with the real run and test commands
 
 Exit: `uvicorn app.main:app` shows the empty app, `pytest` passes, a fresh clone follows the README and works.
 
 ### Phase 0 task list
 1. [x] Approve DESIGN.md and update status line
 2. [x] Write this task list in PLAN.md
-3. [ ] Create folder layout (app/, tests/) and package init files
-4. [ ] Write requirements.txt and pyproject.toml
-5. [ ] Write app/config.py, app/db.py, app/schema.sql
-6. [ ] Write app/main.py with home redirect and 7 tab routes
-7. [ ] Write app/web/templates/base.html and 7 tab templates
-8. [ ] Write app/web/static/style.css (violet accent, light/dark, system font fallbacks)
-9. [ ] Write tests/test_smoke.py (lifecycle + all tabs return 200)
-10. [ ] Update README Quick start and AGENTS.md Commands
-11. [ ] git init, run pytest, first commit
+3. [x] Create folder layout (app/, tests/) and package init files
+4. [x] Write requirements.txt and pyproject.toml
+5. [x] Write app/config.py, app/db.py, app/schema.sql
+6. [x] Write app/main.py with home redirect and 7 tab routes
+7. [x] Write app/web/templates/base.html and 7 tab templates
+8. [x] Write app/web/static/style.css (violet accent, light/dark, system font fallbacks)
+9. [x] Write tests/test_smoke.py (lifecycle + all tabs return 200)
+10. [x] Update README Quick start and AGENTS.md Commands
+11. [x] git init, run pytest, first commit
 
 ## Phase 1: library and search, no AI (2 to 3 sessions)
 
