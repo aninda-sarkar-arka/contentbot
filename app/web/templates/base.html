@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Content Bot{% endblock %}</title>
+  <script>
+    (function(){
+      var t = localStorage.getItem("cb-theme") ||
+        (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <span class="wordmark">Content Bot</span>
+      <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme" title="Toggle light/dark theme">◑</button>
+    </div>
+  </header>
+  <nav class="tab-bar" aria-label="Main navigation">
+    <div class="tab-bar-inner">
+      {% set tabs = [
+        ("library",   "Library"),
+        ("search",    "Search"),
+        ("knowledge", "Knowledge"),
+        ("decisions", "Decisions"),
+        ("voice",     "Voice"),
+        ("ask",       "Ask"),
+        ("history",   "History"),
+      ] %}
+      {% for slug, label in tabs %}
+      <a href="/{{ slug }}"
+         class="tab{% if active_tab == slug %} active{% endif %}"
+         {% if active_tab == slug %}aria-current="page"{% endif %}>
+        {{ label }}
+      </a>
+      {% endfor %}
+    </div>
+  </nav>
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+  <script>
+    function toggleTheme() {
+      var r = document.documentElement;
+      var next = r.dataset.theme === "dark" ? "light" : "dark";
+      r.dataset.theme = next;
+      localStorage.setItem("cb-theme", next);
+    }
+  </script>
+</body>
+</html>

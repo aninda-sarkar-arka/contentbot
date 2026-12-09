@@ -1,0 +1,110 @@
+# Content Bot: phase plan
+
+Read `DESIGN.md` for the why. Read the latest entry in `SESSION_LOG.md` for where we are.
+
+Rules for using this file
+- Work one phase at a time, in order. A phase is done only when every exit check passes and `pytest` is green.
+- Tick boxes as you go: `[ ]` not started, `[~]` in progress, `[x]` done, `[!]` blocked (say why in the session log).
+- If a phase needs to change, edit it here and say why in the session log. Do not quietly build something that is not in this file.
+- This file is phase-level. Before starting a phase, write a short task list for it at the bottom of that phase's section.
+
+## Status
+
+| Phase | Name | Status | Needs from Arka |
+|---|---|---|---|
+| 0 | Skeleton | not started | Python version |
+| 1 | Library and search, no AI | not started | nothing |
+| 2 | Local model: titles, topics, names | not started | RAM, GPU, OS |
+| 3 | Knowledge, decisions, voice history | not started | nothing |
+| 4 | Ask | not started | nothing |
+| 5 | Auto-fetch new videos | not started | nothing |
+| 6 | Optional extras | not started | decision on each |
+
+## Phase 0: skeleton (about 1 session)
+
+- [ ] Folder layout from DESIGN section 5, `requirements.txt`, virtual environment steps in README
+- [ ] FastAPI app that serves a home page with the tab bar and light and dark theme
+- [ ] `app/db.py` with schema creation and simple migrations
+- [ ] `pytest` runs with one passing test
+- [ ] `git init`, first commit
+- [ ] Update AGENTS.md "Commands" with the real run and test commands
+
+Exit: `uvicorn app.main:app` shows the empty app, `pytest` passes, a fresh clone follows the README and works.
+
+### Phase 0 task list
+1. [x] Approve DESIGN.md and update status line
+2. [x] Write this task list in PLAN.md
+3. [ ] Create folder layout (app/, tests/) and package init files
+4. [ ] Write requirements.txt and pyproject.toml
+5. [ ] Write app/config.py, app/db.py, app/schema.sql
+6. [ ] Write app/main.py with home redirect and 7 tab routes
+7. [ ] Write app/web/templates/base.html and 7 tab templates
+8. [ ] Write app/web/static/style.css (violet accent, light/dark, system font fallbacks)
+9. [ ] Write tests/test_smoke.py (lifecycle + all tabs return 200)
+10. [ ] Update README Quick start and AGENTS.md Commands
+11. [ ] git init, run pytest, first commit
+
+## Phase 1: library and search, no AI (2 to 3 sessions)
+
+- [ ] SRT parser with all edge cases in DESIGN section 5, with tests
+- [ ] Fingerprint duplicate check, upload log
+- [ ] Import from `data/inbox/` (a command) and by upload on the Library page
+- [ ] Library page: video list with title, speakers, date, original file name, line count; rename; delete; full transcript view
+- [ ] FTS5 index and search: whole word, stems, quoted phrase, exact-form first
+- [ ] Search page: results with speaker, timestamp, video, date, context lines, link into the transcript
+- [ ] History: last 10 searches, click to re-run, remove one
+- [ ] Hints for related words (stretch)
+
+Exit checks
+- The three files in `samples/` import; a renamed copy of one is rejected as a duplicate.
+- Searching `rate` does not return a line that only contains `strategy`.
+- Searching a quoted phrase returns only lines containing that phrase.
+- The app works with no model installed and no internet.
+
+## Phase 2: local model (2 to 3 sessions)
+
+Needs Arka's RAM, GPU, OS to choose the model.
+
+- [ ] `llm/` provider interface with `ollama` and `fake`; a `doctor` command that says whether Ollama is running and the model is installed
+- [ ] Per video: title, short summary, speakers
+- [ ] Topic sort: lines to topics by line ID, filler left out, validated, retried once
+- [ ] Q and A detection: audience question followed by founder's answer (a step of the same sort pass, see DESIGN)
+- [ ] Names memory: misheard names (Loch heard as Lodge) fixed in titles and summaries, never in the stored lines
+- [ ] Prompts shortened and chunked for small models; record which model and size worked in the session log
+
+Exit: importing a new file produces a title, summary, topics and Q and A, all citing line IDs that exist; a bad model reply is retried and then fails cleanly without corrupting the library.
+
+## Phase 3: knowledge, decisions, voice history (2 to 3 sessions)
+
+- [ ] Knowledge tabs: one per topic, with the lines, timeline, and a brief that cites lines
+- [ ] Decisions: extraction from meeting files, contradiction cards with keep new, keep old, keep both
+- [ ] Voice: profile versions with change notes, history view
+- [ ] Meeting files update the voice profile when tone changes
+
+Exit: a second meeting file with a changed rule raises a contradiction card; the voice page shows both versions.
+
+## Phase 4: Ask (1 to 2 sessions)
+
+- [ ] Retrieval of matching real lines
+- [ ] Prompt from voice profile, active decisions, example lines
+- [ ] Draft plus citations; verbatim check strips or flags made-up quotes
+- [ ] Modes: reel idea, written post
+- [ ] History: last 10 asks with saved answers, show or hide, ask again, remove
+
+Exit: asking for a reel idea returns a draft whose every cited line exists and prints exactly as stored; a test proves a fabricated quote is caught.
+
+## Phase 5: auto-fetch (2 sessions)
+
+- [ ] Separate worker command, not part of the web app
+- [ ] YouTube: captions where available through yt-dlp, otherwise audio and local transcription with faster-whisper
+- [ ] Output lands in the inbox and goes through the normal import
+- [ ] Instagram and Facebook stay manual unless a safe route is found
+
+Exit: giving it a channel or video link adds the transcript to the library without manual steps.
+
+## Phase 6: optional extras (decide one at a time)
+
+- [ ] Meaning search with a free local embedding model
+- [ ] Postgres or Turso swap behind `db.py`, and hosting through a free tunnel
+- [ ] Fine-tuning, only if retrieval drafts are not good enough
+- [ ] Docker, only if hosting needs it

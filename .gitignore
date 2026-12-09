@@ -1,0 +1,15 @@
+venv/
+.venv/
+__pycache__/
+*.pyc
+.env
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+
+# real data never goes in git
+data/*
+!data/inbox/
+data/inbox/*
+!data/inbox/.gitkeep
