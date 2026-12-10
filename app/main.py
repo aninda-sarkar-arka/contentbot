@@ -70,6 +70,17 @@ async def library(request: Request, msg: str = ""):
     )
 
 
+@app.post("/library/fetch")
+async def library_fetch(url: str = Form(...)):
+    from app.fetch.youtube import fetch_youtube
+    from app.ingest.importer import import_file
+    result = fetch_youtube(url.strip(), __import__("app.config", fromlist=["INBOX_PATH"]).INBOX_PATH)
+    if not result["ok"]:
+        return RedirectResponse(url=f"/library?msg=fetch_failed:{result['error'][:80]}", status_code=303)
+    imp = import_file(__import__("pathlib").Path(result["file"]))
+    return RedirectResponse(url=f"/library?msg={imp['status']}", status_code=303)
+
+
 @app.post("/library/upload")
 async def library_upload(file: UploadFile = File(...)):
     raw = await file.read()

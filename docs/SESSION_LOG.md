@@ -29,6 +29,36 @@ Agent: <which tool or model>   Phase: <number and name>
 
 ---
 
+## Session 6: 2026-12-10, Phase 5 - Auto-fetch
+Agent: Claude Sonnet 4.6 (Claude Code)   Phase: 5 - Auto-fetch
+
+### Done
+- requirements.txt: added yt-dlp; faster-whisper documented as optional soft dependency
+- app/fetch/youtube.py: download_captions (tries manual subs then auto-generated), download_audio, fetch_youtube(url, inbox_path)
+- app/fetch/transcriber.py: wraps faster-whisper, fails gracefully with helpful message if not installed
+- app/fetch/cli.py: python -m app.fetch.cli <url> - downloads, imports, prints result
+- tests/test_fetch.py: 6 tests - captions downloaded, none found, full pipeline, transcriber error without faster-whisper
+- app/main.py: POST /library/fetch convenience route
+- library.html: Fetch from YouTube details section with URL input
+
+### Pending
+- Phase 6: optional extras (decide one at a time)
+- yt-dlp not tested against a real YouTube URL (requires internet); mocked in tests
+
+### Issues
+- Initial test for faster_whisper missing used wrong mock approach (patching sys.modules with None on transcriber reload); fixed by testing transcriber.py directly instead
+
+### Decisions
+- faster-whisper is a soft dependency - omitting it disables audio transcription but captions still work
+- CB_WHISPER_MODEL env var selects model size (default: tiny for low-RAM machines)
+- Instagram/Facebook fetch stays manual as PLAN specifies
+
+### State
+- Tests: 70 passed, 0 failed
+- Last commit: 36a53f5 Phase 4 (Phase 5 not yet committed)
+
+---
+
 ## Session 5: 2026-12-10, Phase 4 - Ask
 Agent: Claude Sonnet 4.6 (Claude Code)   Phase: 4 - Ask
 

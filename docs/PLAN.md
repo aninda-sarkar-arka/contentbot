@@ -17,7 +17,7 @@ Rules for using this file
 | 2 | Local model: titles, topics, names | done | - |
 | 3 | Knowledge, decisions, voice history | done | nothing |
 | 4 | Ask | done | nothing |
-| 5 | Auto-fetch new videos | not started | nothing |
+| 5 | Auto-fetch new videos | done | nothing |
 | 6 | Optional extras | not started | decision on each |
 
 ## Phase 0: skeleton (about 1 session)
@@ -156,12 +156,23 @@ Exit: asking for a reel idea returns a draft whose every cited line exists and p
 
 ## Phase 5: auto-fetch (2 sessions)
 
-- [ ] Separate worker command, not part of the web app
-- [ ] YouTube: captions where available through yt-dlp, otherwise audio and local transcription with faster-whisper
-- [ ] Output lands in the inbox and goes through the normal import
+- [x] Separate worker command, not part of the web app
+- [x] YouTube: captions where available through yt-dlp, otherwise audio and local transcription with faster-whisper
+- [x] Output lands in the inbox and goes through the normal import
 - [ ] Instagram and Facebook stay manual unless a safe route is found
 
 Exit: giving it a channel or video link adds the transcript to the library without manual steps.
+
+### Phase 5 task list
+
+1. [x] Add yt-dlp to requirements.txt; note faster-whisper as optional soft dependency
+2. [x] app/fetch/__init__.py + youtube.py: download_captions, download_audio, fetch_youtube(url, inbox_path)
+3. [x] app/fetch/transcriber.py: transcribe(audio_path, output_dir) - soft import of faster-whisper
+4. [x] app/fetch/cli.py: python -m app.fetch.cli [url] - download + import + report
+5. [x] tests/test_fetch.py: captions downloaded and copied to inbox, no-captions path returns error without whisper, full import pipeline smoke test
+6. [x] app/main.py: POST /library/fetch (convenience route for the UI)
+7. [x] app/web/templates/library.html: add Fetch from YouTube URL input
+8. [x] pytest (all pass); update SESSION_LOG; commit
 
 ## Phase 6: optional extras (decide one at a time)
 

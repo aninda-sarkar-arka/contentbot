@@ -9,7 +9,25 @@
 <p class="warn" style="margin-bottom:1rem">Duplicate file - already in library.</p>
 {% elif msg == "failed" %}
 <p class="warn" style="margin-bottom:1rem">Import failed - no cues found in that file.</p>
+{% elif msg and msg.startswith("fetch_failed:") %}
+<p class="warn" style="margin-bottom:1rem">Fetch failed: {{ msg[13:] }}</p>
 {% endif %}
+
+<details class="card" style="margin-bottom:0.75rem">
+  <summary style="cursor:pointer;font-weight:500;padding:0.1rem 0">Fetch from YouTube</summary>
+  <div style="margin-top:0.75rem">
+    <form method="post" action="/library/fetch">
+      <div style="display:flex;gap:0.5rem;align-items:flex-start;flex-wrap:wrap">
+        <input type="url" name="url" placeholder="https://youtube.com/watch?v=..." required
+          style="flex:1;min-width:200px">
+        <button type="submit" class="primary">Fetch</button>
+      </div>
+      <p class="muted" style="font-size:0.8rem;margin-top:0.4rem">
+        Downloads captions automatically. Needs yt-dlp (<code>pip install yt-dlp</code>).
+      </p>
+    </form>
+  </div>
+</details>
 
 <details class="card" style="margin-bottom:1.25rem">
   <summary style="cursor:pointer;font-weight:500;padding:0.1rem 0">Upload SRT / VTT file</summary>
