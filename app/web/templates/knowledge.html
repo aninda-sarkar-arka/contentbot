@@ -2,8 +2,33 @@
 {% block title %}Knowledge - Content Bot{% endblock %}
 {% block content %}
 <h1>Knowledge</h1>
+
+{% if not topics %}
 <div class="empty">
   <p>No topics yet.</p>
-  <p class="muted">Topics are built automatically once videos are sorted.</p>
+  <p class="muted">Topics are built automatically when videos are imported with a local AI model.</p>
+  <p class="muted" style="margin-top:0.5rem">
+    Install Ollama, set <code>CB_LLM_PROVIDER=ollama</code>, then re-import or use the Enrich button on a transcript.
+  </p>
 </div>
+{% else %}
+<p class="muted" style="margin-bottom:1rem">
+  {{ topics | length }} topic{{ 's' if topics | length != 1 }} across your library
+</p>
+
+{% for topic in topics %}
+<div class="card">
+  <div class="row" style="justify-content:space-between">
+    <strong>{{ topic.name }}</strong>
+    <span class="muted" style="font-size:0.85rem">
+      {{ topic.cue_count }} line{{ 's' if topic.cue_count != 1 }}
+      &middot; {{ topic.video_count }} video{{ 's' if topic.video_count != 1 }}
+    </span>
+  </div>
+  {% if topic.brief %}
+  <p class="muted" style="margin-top:0.4rem;font-size:0.875rem">{{ topic.brief }}</p>
+  {% endif %}
+</div>
+{% endfor %}
+{% endif %}
 {% endblock %}

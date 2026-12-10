@@ -3,6 +3,7 @@ import uuid
 from datetime import date
 from pathlib import Path
 
+import app.config as config
 import app.db as db
 from app.ingest.fingerprint import compute as fingerprint
 from app.ingest.parser import parse
@@ -55,7 +56,20 @@ def import_content(name: str, text: str) -> dict:
     db.add_cues(video_id, cues)
     db.log_upload(name, f"added:{video_id}")
 
+    if config.LLM_PROVIDER != "fake":
+        _run_enrichment(video_id, name)
+
     return {"status": "added", "video_id": video_id, "msg": f"added {len(cues)} cues"}
+
+
+def _run_enrichment(video_id: str, name: str) -> None:
+    try:
+        from app.ingest.enricher import enrich_video
+        from app.knowledge.sorter import sort_video
+        enrich_video(video_id)
+        sort_video(video_id)
+    except Exception as e:
+        db.log_upload(name, f"enrichment_failed:{e}")
 
 
 def import_file(path: Path) -> dict:

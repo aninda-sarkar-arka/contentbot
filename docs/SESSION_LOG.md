@@ -29,6 +29,46 @@ Agent: <which tool or model>   Phase: <number and name>
 
 ---
 
+## Session 3: 2026-12-10, Phase 2 - local model: titles, topics, names
+Agent: Claude Sonnet 4.6 (Claude Code)   Phase: 2 - Local model
+
+### Done
+- app/llm/__init__.py, provider.py: LLMProvider ABC, LLMError, extract_json(), get_provider() factory, 2-retry wrapper
+- app/llm/fake.py: FakeProvider with scripted queue; falls back to title/sort guesses from system prompt
+- app/llm/ollama_provider.py: httpx POST to localhost:11434/api/generate with format:json, 120s timeout
+- app/llm/doctor.py: checks Ollama running + model in tag list; `python -m app.llm.doctor`
+- app/ingest/enricher.py: title + summary from first 60 cues; names corrections from DB applied to both
+- app/knowledge/__init__.py, sorter.py: SORT_RULES prompt, 300-line chunks, validates line ranges and Q&A bounds, saves topics and Q&A
+- app/db.py: update_video_summary, list_names, ensure_topic, add_cue_topic, clear_video_topics, clear_video_qa, add_qa, get_topics, get_topic_cues
+- app/ingest/importer.py: calls enrich_video + sort_video when CB_LLM_PROVIDER != fake
+- app/main.py: GET /knowledge with real topic data; POST /library/{id}/enrich
+- app/web/templates/knowledge.html: topic cards with cue count, video count, brief; empty state with Ollama install instructions
+- tests/test_llm.py: 7 tests; tests/test_enricher.py: 4 tests; tests/test_sorter.py: 5 tests
+
+### Pending
+- Phase 3: knowledge tabs, decisions, voice history
+- Arka should install Ollama to unlock real enrichment:
+  1. Download from https://ollama.com and install
+  2. Run: `ollama pull llama3.2:3b`
+  3. Set env var: `CB_LLM_PROVIDER=ollama` (and optionally `CB_LLM_MODEL=llama3.2:3b`)
+  4. Re-import files or use the Enrich button on any transcript page
+
+### Issues
+- Ollama not yet installed on Arka's machine - all Phase 2 tests use FakeProvider only. Real model untested.
+- Hardware: i5-1135G7, 8 GB RAM, Intel Iris Xe. llama3.2:3b needs ~2.5 GB RAM, runs CPU-only on this machine.
+
+### Decisions
+- Model chosen: llama3.2:3b (fits in 8 GB, free, no GPU needed)
+- Topic sort uses 300-line chunks to stay within small-model context window
+- Out-of-range line numbers from LLM are silently dropped (clamped to chunk bounds), not errored
+- Enrichment gated on `config.LLM_PROVIDER != "fake"` - no auto-enrichment during import tests
+
+### State
+- Tests: 47 passed, 0 failed
+- Last commit: 3aea556 docs: Phase 0 complete - update PLAN checkboxes and SESSION_LOG (Phase 2 not yet committed)
+
+---
+
 ## Session 2: 2026-12-10, Phase 1 - library and search
 Agent: Claude Sonnet 4.6 (Claude Code)   Phase: 1 - Library and search, no AI
 

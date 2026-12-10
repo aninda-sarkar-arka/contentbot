@@ -219,6 +219,88 @@ def log_upload(file_name: str, result: str) -> None:
         )
 
 
+def update_video_summary(id: str, summary: str) -> None:
+    with get_db() as conn:
+        conn.execute("UPDATE videos SET summary=? WHERE id=?", (summary.strip(), id))
+
+
+# ----- Names (misheard corrections) -----
+
+def list_names() -> list[sqlite3.Row]:
+    with get_db() as conn:
+        return conn.execute("SELECT * FROM names ORDER BY heard").fetchall()
+
+
+# ----- Topics -----
+
+def ensure_topic(name: str) -> int:
+    with get_db() as conn:
+        conn.execute("INSERT OR IGNORE INTO topics (name) VALUES (?)", (name,))
+        return conn.execute("SELECT id FROM topics WHERE name=?", (name,)).fetchone()["id"]
+
+
+def add_cue_topic(cue_id: int, topic_id: int) -> None:
+    with get_db() as conn:
+        conn.execute(
+            "INSERT OR IGNORE INTO cue_topics (cue_id, topic_id) VALUES (?,?)",
+            (cue_id, topic_id),
+        )
+
+
+def clear_video_topics(video_id: str) -> None:
+    with get_db() as conn:
+        conn.execute(
+            "DELETE FROM cue_topics WHERE cue_id IN (SELECT id FROM cues WHERE video_id=?)",
+            (video_id,),
+        )
+
+
+def get_topics() -> list[sqlite3.Row]:
+    with get_db() as conn:
+        return conn.execute(
+            """SELECT t.id, t.name, t.brief,
+                      COUNT(DISTINCT ct.cue_id) AS cue_count,
+                      COUNT(DISTINCT c.video_id) AS video_count
+               FROM topics t
+               LEFT JOIN cue_topics ct ON ct.topic_id = t.id
+               LEFT JOIN cues c ON c.id = ct.cue_id
+               GROUP BY t.id
+               ORDER BY cue_count DESC"""
+        ).fetchall()
+
+
+def get_topic_cues(topic_id: int, limit: int = 50) -> list[sqlite3.Row]:
+    with get_db() as conn:
+        return conn.execute(
+            """SELECT c.id, c.idx, c.start_ms, c.speaker, c.text,
+                      v.id AS video_id, v.title AS video_title, v.date AS video_date
+               FROM cue_topics ct
+               JOIN cues c ON c.id = ct.cue_id
+               JOIN videos v ON v.id = c.video_id
+               WHERE ct.topic_id = ?
+               ORDER BY v.date DESC, c.idx
+               LIMIT ?""",
+            (topic_id, limit),
+        ).fetchall()
+
+
+# ----- Q&A -----
+
+def add_qa(video_id: str, question_cue_ids: list[int], answer_cue_ids: list[int]) -> None:
+    with get_db() as conn:
+        conn.execute(
+            "INSERT INTO qa (video_id, question_cue_ids, answer_cue_ids) VALUES (?,?,?)",
+            (video_id, json.dumps(question_cue_ids), json.dumps(answer_cue_ids)),
+        )
+
+
+def clear_video_qa(video_id: str) -> None:
+    with get_db() as conn:
+        conn.execute("DELETE FROM qa WHERE video_id=?", (video_id,))
+
+
+# ----- Upload log -----
+
 def list_upload_log(limit: int = 50) -> list[sqlite3.Row]:
     with get_db() as conn:
         return conn.execute(

@@ -116,9 +116,20 @@ async def search(request: Request, q: str = ""):
 
 @app.get("/knowledge")
 async def knowledge(request: Request):
+    topics = db.get_topics()
     return templates.TemplateResponse(
-        request=request, name="knowledge.html", context={"active_tab": "knowledge"}
+        request=request, name="knowledge.html",
+        context={"active_tab": "knowledge", "topics": topics},
     )
+
+
+@app.post("/library/{video_id}/enrich")
+async def library_enrich(video_id: str):
+    from app.ingest.enricher import enrich_video
+    from app.knowledge.sorter import sort_video
+    enrich_video(video_id)
+    sort_video(video_id)
+    return RedirectResponse(url=f"/library/{video_id}/transcript", status_code=303)
 
 
 @app.get("/decisions")

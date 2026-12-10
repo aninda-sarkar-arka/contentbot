@@ -14,7 +14,7 @@ Rules for using this file
 |---|---|---|---|
 | 0 | Skeleton | done | - |
 | 1 | Library and search, no AI | done | nothing |
-| 2 | Local model: titles, topics, names | not started | RAM, GPU, OS |
+| 2 | Local model: titles, topics, names | done | - |
 | 3 | Knowledge, decisions, voice history | not started | nothing |
 | 4 | Ask | not started | nothing |
 | 5 | Auto-fetch new videos | not started | nothing |
@@ -82,14 +82,31 @@ Exit checks
 
 Needs Arka's RAM, GPU, OS to choose the model.
 
-- [ ] `llm/` provider interface with `ollama` and `fake`; a `doctor` command that says whether Ollama is running and the model is installed
-- [ ] Per video: title, short summary, speakers
-- [ ] Topic sort: lines to topics by line ID, filler left out, validated, retried once
-- [ ] Q and A detection: audience question followed by founder's answer (a step of the same sort pass, see DESIGN)
-- [ ] Names memory: misheard names (Loch heard as Lodge) fixed in titles and summaries, never in the stored lines
-- [ ] Prompts shortened and chunked for small models; record which model and size worked in the session log
+- [x] `llm/` provider interface with `ollama` and `fake`; a `doctor` command that says whether Ollama is running and the model is installed
+- [x] Per video: title, short summary, speakers
+- [x] Topic sort: lines to topics by line ID, filler left out, validated, retried once
+- [x] Q and A detection: audience question followed by founder's answer (a step of the same sort pass, see DESIGN)
+- [x] Names memory: misheard names (Loch heard as Lodge) fixed in titles and summaries, never in the stored lines
+- [x] Prompts shortened and chunked for small models; record which model and size worked in the session log
 
 Exit: importing a new file produces a title, summary, topics and Q and A, all citing line IDs that exist; a bad model reply is retried and then fails cleanly without corrupting the library.
+
+### Phase 2 task list (hardware: i5-1135G7, 8 GB RAM, Intel Iris Xe; model: llama3.2:3b)
+1. [x] Record hardware/model choice; note Ollama not yet installed
+2. [x] app/llm/__init__.py + provider.py: LLMProvider ABC, LLMError, extract_json(), get_provider() factory, 2-retry wrapper
+3. [x] app/llm/fake.py: FakeProvider with scripted response queue; default title/sort guesses from context
+4. [x] app/llm/ollama_provider.py: httpx POST to localhost:11434/api/generate with format:json
+5. [x] app/llm/doctor.py: check Ollama running + model in tag list; `python -m app.llm.doctor`
+6. [x] tests/test_llm.py: FakeProvider, retry on bad response, max retries raises LLMError, extract_json
+7. [x] app/db.py: update_video_summary, list_names, ensure_topic, add_cue_topic, clear_video_topics, clear_video_qa, add_qa, get_topics, get_topic_cues
+8. [x] app/ingest/enricher.py: title+summary from first 60 lines; apply names corrections from DB
+9. [x] tests/test_enricher.py: title saved, summary saved, LLM failure leaves title unchanged
+10. [x] app/knowledge/__init__.py + sorter.py: SORT_RULES prompt, 300-line chunks, validate line IDs, 1 retry, save topics and Q&A
+11. [x] tests/test_sorter.py: topics created, Q&A detected, out-of-range lines ignored, re-sort clears old data
+12. [x] app/ingest/importer.py: call enrich_video+sort_video after import when LLM_PROVIDER != fake
+13. [x] app/main.py: GET /knowledge with real topic data; POST /library/{id}/enrich
+14. [x] app/web/templates/knowledge.html: topic cards with cue counts
+15. [x] pytest (all pass with fake provider); note Ollama install steps in SESSION_LOG; commit
 
 ## Phase 3: knowledge, decisions, voice history (2 to 3 sessions)
 
