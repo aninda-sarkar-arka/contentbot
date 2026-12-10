@@ -2,8 +2,46 @@
 {% block title %}Search - Content Bot{% endblock %}
 {% block content %}
 <h1>Search</h1>
+
+<form method="get" action="/search" style="margin-bottom:1.5rem">
+  <div style="display:flex;gap:0.5rem;align-items:center">
+    <input type="search" name="q" value="{{ q | e }}" placeholder='Search lines, e.g. "cash flow" or rate strategy'
+           style="flex:1" autofocus>
+    <button type="submit" class="primary">Search</button>
+  </div>
+  <p class="muted" style="margin-top:0.4rem;font-size:0.8rem">
+    Use <code>"quotes"</code> for exact phrases. Multiple words require all words.
+  </p>
+</form>
+
+{% if q and not results %}
 <div class="empty">
-  <p>No videos to search yet.</p>
-  <p class="muted">Add SRT files in Library first.</p>
+  <p>No results for <strong>{{ q | e }}</strong>.</p>
 </div>
+{% elif results %}
+<p class="muted" style="margin-bottom:1rem">{{ results | length }} result{{ 's' if results | length != 1 }} for <strong>{{ q | e }}</strong></p>
+
+{% for r in results %}
+<div class="card">
+  <div style="margin-bottom:0.4rem;font-size:0.85rem" class="muted">
+    <a href="/library/{{ r.video_id }}/transcript" style="color:inherit;font-weight:500">{{ r.video_title }}</a>
+    &middot; {{ r.video_date }}
+    &middot; <a href="/library/{{ r.video_id }}/transcript#cue-{{ r.idx }}" class="time">{{ r.start_ms | ms_to_time }}</a>
+  </div>
+  {% for ctx in r.context_cues %}
+  <div style="display:flex;gap:0.6rem;padding:0.25rem 0{% if ctx.idx == r.idx %};background:var(--bg3);border-radius:4px;padding:0.25rem 0.4rem;margin:0 -0.4rem{% endif %}">
+    <span class="time" style="min-width:60px;flex-shrink:0">{{ ctx.start_ms | ms_to_time }}</span>
+    <span>
+      {% if ctx.speaker %}<strong>{{ ctx.speaker }}</strong>:&nbsp;{% endif %}{% if ctx.idx == r.idx %}{{ ctx.text | highlight(query_words) }}{% else %}{{ ctx.text | e }}{% endif %}
+    </span>
+  </div>
+  {% endfor %}
+</div>
+{% endfor %}
+{% elif not q %}
+<div class="empty">
+  <p>Enter a word or phrase to search your library.</p>
+  <p class="muted">Your last 10 searches are saved in <a href="/history">History</a>.</p>
+</div>
+{% endif %}
 {% endblock %}

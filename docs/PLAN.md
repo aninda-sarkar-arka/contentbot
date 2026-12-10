@@ -13,7 +13,7 @@ Rules for using this file
 | Phase | Name | Status | Needs from Arka |
 |---|---|---|---|
 | 0 | Skeleton | done | - |
-| 1 | Library and search, no AI | not started | nothing |
+| 1 | Library and search, no AI | done | nothing |
 | 2 | Local model: titles, topics, names | not started | RAM, GPU, OS |
 | 3 | Knowledge, decisions, voice history | not started | nothing |
 | 4 | Ask | not started | nothing |
@@ -46,13 +46,13 @@ Exit: `uvicorn app.main:app` shows the empty app, `pytest` passes, a fresh clone
 
 ## Phase 1: library and search, no AI (2 to 3 sessions)
 
-- [ ] SRT parser with all edge cases in DESIGN section 5, with tests
-- [ ] Fingerprint duplicate check, upload log
-- [ ] Import from `data/inbox/` (a command) and by upload on the Library page
-- [ ] Library page: video list with title, speakers, date, original file name, line count; rename; delete; full transcript view
-- [ ] FTS5 index and search: whole word, stems, quoted phrase, exact-form first
-- [ ] Search page: results with speaker, timestamp, video, date, context lines, link into the transcript
-- [ ] History: last 10 searches, click to re-run, remove one
+- [x] SRT parser with all edge cases in DESIGN section 5, with tests
+- [x] Fingerprint duplicate check, upload log
+- [x] Import from `data/inbox/` (a command) and by upload on the Library page
+- [x] Library page: video list with title, speakers, date, original file name, line count; rename; delete; full transcript view
+- [x] FTS5 index and search: whole word, stems, quoted phrase, exact-form first
+- [x] Search page: results with speaker, timestamp, video, date, context lines, link into the transcript
+- [x] History: last 10 searches, click to re-run, remove one
 - [ ] Hints for related words (stretch)
 
 Exit checks
@@ -60,6 +60,23 @@ Exit checks
 - Searching `rate` does not return a line that only contains `strategy`.
 - Searching a quoted phrase returns only lines containing that phrase.
 - The app works with no model installed and no internet.
+
+### Phase 1 task list
+1. [x] Add guess_date to schema.sql; migration in db.py for existing DBs
+2. [x] tests/conftest.py: proper tmp_path DB fixture
+3. [x] tests/test_parser.py: CRLF, BOM, multiline, HTML, speaker, VTT dot, out-of-order
+4. [x] tests/test_fingerprint.py: same content = same hash, too short = empty
+5. [x] tests/test_search.py: "rate" not in "strategy", phrase search, stem matching
+6. [x] app/ingest/parser.py: SRT/VTT parser (all edge cases)
+7. [x] app/ingest/fingerprint.py: SHA-256 of normalised text
+8. [x] app/ingest/importer.py: parse + fingerprint + DB write; date from filename
+9. [x] app/ingest/cli.py: scan data/inbox/, import each file
+10. [x] app/search/fts.py: query builder, exact-form rank key
+11. [x] app/db.py: add_video, add_cues, list_videos, get_video, get_cues, delete_video, rename_video, find_by_fingerprint, search_cues, upsert_history, list_history, delete_history, log_upload
+12. [x] app/main.py: upload, rename, delete, transcript, search with FTS, history CRUD; ms_to_time filter
+13. [x] Templates: library.html (list + upload), transcript.html, search.html (results + context), history.html
+14. [x] data/inbox/.gitkeep so inbox is tracked
+15. [x] Run all pytest + exit checks; commit
 
 ## Phase 2: local model (2 to 3 sessions)
 

@@ -29,6 +29,41 @@ Agent: <which tool or model>   Phase: <number and name>
 
 ---
 
+## Session 2: 2026-12-10, Phase 1 - library and search
+Agent: Claude Sonnet 4.6 (Claude Code)   Phase: 1 - Library and search, no AI
+
+### Done
+- tests/conftest.py: tmp_path DB fixture (monkeypatches CB_DB_PATH, reloads config, calls init_db)
+- tests/test_parser.py: 12 tests - CRLF, BOM, multiline, HTML, speaker, VTT dot, out-of-order, stable indices
+- tests/test_fingerprint.py: 7 tests - same hash, case-insensitive, too short = empty, whitespace collapse
+- tests/test_search.py: 8 tests - "rate" not in "strategy", stem match (rates), phrase search, multi-word AND, history keep-10, dedup, delete
+- app/ingest/parser.py, fingerprint.py, importer.py - SRT/VTT parser, fingerprint, inbox importer (were already written in a previous uncommitted session)
+- app/ingest/cli.py: scan data/inbox/, import each .srt/.vtt file, print summary
+- app/search/fts.py: query builder (phrase and AND), extract_query_words, exact_rank (was already written)
+- app/db.py: full set of DB functions for Phase 1 (was already written)
+- app/main.py: upload, rename, delete, transcript, search with FTS and context cues, history CRUD; ms_to_time and highlight Jinja2 filters
+- Templates: library.html (upload form, video cards with rename/delete), transcript.html (new), search.html (results with context, highlighted hit), history.html (re-run, delete)
+- data/inbox/.gitkeep: inbox tracked in git (.gitignore already had the exception)
+- Exit checks all pass: 3 samples import, renamed copy rejected, "rate" vs "strategy" test, phrase search test
+
+### Pending
+- Phase 2: local model (needs Arka's RAM/GPU/OS info)
+- Stretch item not done: hints for related words
+
+### Issues
+- None. All 29 tests pass. All routes verified with TestClient.
+
+### Decisions
+- Jinja2 highlight filter uses markupsafe.escape before inserting mark tags (XSS-safe)
+- fromjson filter added for speakers JSON field in templates
+- Rename uses a details/summary popup (no JS required, pure HTML)
+
+### State
+- Tests: 29 passed / 0 failed (pytest 9.2.0, Python 3.12.6)
+- Last commit: 3aea556 "docs: Phase 0 complete - update PLAN checkboxes and SESSION_LOG"
+
+---
+
 ## Session 1: 2026-12-09, Phase 0 skeleton
 Agent: Claude Sonnet 4.6 (Claude Code)   Phase: 0 - Skeleton
 

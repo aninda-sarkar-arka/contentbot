@@ -1,11 +1,10 @@
-PRAGMA user_version = 1;
-
 CREATE TABLE IF NOT EXISTS videos (
     id TEXT PRIMARY KEY,
     original_file_name TEXT NOT NULL,
     title TEXT NOT NULL DEFAULT '',
     summary TEXT NOT NULL DEFAULT '',
     date TEXT,
+    guess_date INTEGER NOT NULL DEFAULT 0,
     platform TEXT NOT NULL DEFAULT 'Not set',
     speakers TEXT NOT NULL DEFAULT '[]',
     fingerprint TEXT NOT NULL DEFAULT '',

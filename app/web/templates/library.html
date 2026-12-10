@@ -2,8 +2,68 @@
 {% block title %}Library - Content Bot{% endblock %}
 {% block content %}
 <h1>Library</h1>
+
+{% if msg == "added" %}
+<p class="tag" style="margin-bottom:1rem">Imported successfully.</p>
+{% elif msg == "duplicate" %}
+<p class="warn" style="margin-bottom:1rem">Duplicate file - already in library.</p>
+{% elif msg == "failed" %}
+<p class="warn" style="margin-bottom:1rem">Import failed - no cues found in that file.</p>
+{% endif %}
+
+<details class="card" style="margin-bottom:1.25rem">
+  <summary style="cursor:pointer;font-weight:500;padding:0.1rem 0">Upload SRT / VTT file</summary>
+  <div style="margin-top:0.75rem">
+    <form method="post" action="/library/upload" enctype="multipart/form-data">
+      <div class="field">
+        <label for="file">File (.srt or .vtt)</label>
+        <input type="file" id="file" name="file" accept=".srt,.vtt" required>
+      </div>
+      <button type="submit" class="primary">Import</button>
+    </form>
+  </div>
+</details>
+
+{% if not videos %}
 <div class="empty">
   <p>No videos yet.</p>
-  <p class="muted">Add SRT files to build your library.</p>
+  <p class="muted">Upload an SRT or VTT file above to get started.</p>
 </div>
+{% else %}
+<p class="muted" style="margin-bottom:1rem">{{ videos | length }} video{{ 's' if videos | length != 1 }}</p>
+
+{% for v in videos %}
+{% set speakers = v.speakers | fromjson %}
+<div class="card">
+  <div style="display:flex;align-items:flex-start;gap:0.75rem;flex-wrap:wrap">
+    <div style="flex:1;min-width:0">
+      <a href="/library/{{ v.id }}/transcript" style="font-weight:500;font-size:1rem">{{ v.title }}</a>
+      <div class="muted" style="margin-top:0.25rem;font-size:0.85rem">
+        {{ v.date }}{% if v.guess_date %} <span class="warn" title="Date was guessed from import date">~</span>{% endif %}
+        &middot; {{ v.cue_count }} line{{ 's' if v.cue_count != 1 }}
+        {% if speakers %}&middot; {{ speakers | join(", ") }}{% endif %}
+      </div>
+      <div class="mono muted" style="font-size:0.75rem;margin-top:0.15rem">{{ v.original_file_name }}</div>
+    </div>
+    <div style="display:flex;gap:0.4rem;flex-shrink:0;align-items:flex-start">
+      <details style="position:relative">
+        <summary style="cursor:pointer;list-style:none;display:inline-block" class="btn small">Rename</summary>
+        <div style="position:absolute;right:0;top:calc(100% + 4px);background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:0.75rem;width:240px;z-index:20;box-shadow:0 4px 12px rgba(0,0,0,0.1)">
+          <form method="post" action="/library/{{ v.id }}/rename">
+            <div class="field">
+              <label for="title-{{ v.id }}">New title</label>
+              <input type="text" id="title-{{ v.id }}" name="title" value="{{ v.title }}" required>
+            </div>
+            <button type="submit" class="primary small">Save</button>
+          </form>
+        </div>
+      </details>
+      <form method="post" action="/library/{{ v.id }}/delete" style="display:inline" onsubmit="return confirm('Delete this video and all its lines?')">
+        <button type="submit" class="small warn">Delete</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endfor %}
+{% endif %}
 {% endblock %}

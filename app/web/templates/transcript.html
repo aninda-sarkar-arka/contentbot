@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}{{ video.title }} - Content Bot{% endblock %}
+{% block content %}
+{% set speakers = video.speakers | fromjson %}
+<div style="margin-bottom:1.25rem">
+  <a href="/library" class="muted" style="font-size:0.875rem">&larr; Library</a>
+</div>
+
+<h1>{{ video.title }}</h1>
+<div class="muted" style="margin-bottom:1.5rem;font-size:0.875rem">
+  {{ video.date }}{% if video.guess_date %} <span class="warn" title="Date guessed from import date">~</span>{% endif %}
+  &middot; {{ cues | length }} line{{ 's' if cues | length != 1 }}
+  {% if speakers %}&middot; {{ speakers | join(", ") }}{% endif %}
+  <span class="mono" style="margin-left:0.5rem">{{ video.original_file_name }}</span>
+</div>
+
+{% if not cues %}
+<div class="empty"><p>No lines found.</p></div>
+{% else %}
+<div>
+  {% for cue in cues %}
+  <div id="cue-{{ cue.idx }}" style="display:flex;gap:0.75rem;padding:0.4rem 0;border-bottom:1px solid var(--border)">
+    <span class="time" style="min-width:60px;flex-shrink:0;margin-top:0.1rem">{{ cue.start_ms | ms_to_time }}</span>
+    <span>
+      {% if cue.speaker %}<strong>{{ cue.speaker }}</strong>:&nbsp;{% endif %}{{ cue.text }}
+    </span>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

@@ -2,8 +2,24 @@
 {% block title %}History - Content Bot{% endblock %}
 {% block content %}
 <h1>History</h1>
+
+{% if not items %}
 <div class="empty">
-  <p>No searches or asks yet.</p>
-  <p class="muted">Your last 10 searches and asks are saved here.</p>
+  <p>No searches yet.</p>
+  <p class="muted">Your last 10 searches will appear here.</p>
 </div>
+{% else %}
+<p class="muted" style="margin-bottom:1rem">Last {{ items | length }} search{{ 'es' if items | length != 1 }}</p>
+
+{% for item in items %}
+<div class="card" style="display:flex;align-items:center;gap:0.75rem">
+  <div style="flex:1;min-width:0">
+    <a href="/search?q={{ item.query | urlencode }}" style="font-weight:500">{{ item.query | e }}</a>
+  </div>
+  <form method="post" action="/history/{{ item.id }}/delete" style="flex-shrink:0">
+    <button type="submit" class="small muted" title="Remove from history">&times;</button>
+  </form>
+</div>
+{% endfor %}
+{% endif %}
 {% endblock %}
