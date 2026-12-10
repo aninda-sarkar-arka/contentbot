@@ -29,6 +29,38 @@ Agent: <which tool or model>   Phase: <number and name>
 
 ---
 
+## Session 4: 2026-12-10, Phase 3 - knowledge, decisions, voice history
+Agent: Claude Sonnet 4.6 (Claude Code)   Phase: 3 - Knowledge, decisions, voice history
+
+### Done
+- Schema migration v3: added subject, cat, who, clash, replaced_by, why, note, source_quote to decisions table
+- app/db.py: add_decision, get_decision, list_decisions, update_decision, delete_decision, list_pending; add_voice_version, list_voice_versions, get_latest_voice_profile, update_topic_brief
+- app/decisions/extractor.py: MEETING_RULES prompt (shortened for small models), extract_decisions(), parse_meeting() (SRT or plain text)
+- app/knowledge/briefer.py: generate_brief() - LLM summary for a topic, cites line IDs
+- app/voice/profile.py: save_version, get_latest, diff_lines (LCS-based)
+- app/main.py: 10 new routes - knowledge topic detail, topic brief, decisions CRUD, decisions extract/save/settle, voice profile save/restore
+- Templates: knowledge_topic.html (cue lines by video, brief, generate-brief button); decisions.html (pending cards, decisions by category, meeting upload); decisions_review.html (per-item checkboxes, conflict resolution radio buttons); voice.html (profile editor, version history with diff, restore)
+- knowledge.html: topic cards now link to detail page
+
+### Pending
+- Phase 4: Ask (retrieval, draft, verbatim check)
+- UI not tested in browser this session - routes all load but visual inspection pending
+
+### Issues
+- decisions_review.html uses `tojson` filter to serialize extraction results as a hidden field for the review/save 2-step form; Jinja2 built-in `tojson` was not available, so a custom filter was added
+- Voice template uses a `strftime` filter (custom, added to main.py)
+
+### Decisions
+- Decisions schema extended beyond DESIGN.md (added subject, cat, who, etc.) to match extraction output from LLM - noted divergence
+- Meeting-extracted decisions with voice/persona category auto-snapshot the voice profile
+- Topic brief generation gated on LLM provider (works with fake provider too, returns whatever the queue has)
+
+### State
+- Tests: 58 passed, 0 failed
+- Last commit: e618ea9 Phase 2: local model (Phase 3 not yet committed)
+
+---
+
 ## Session 3: 2026-12-10, Phase 2 - local model: titles, topics, names
 Agent: Claude Sonnet 4.6 (Claude Code)   Phase: 2 - Local model
 

@@ -2,8 +2,66 @@
 {% block title %}Voice - Content Bot{% endblock %}
 {% block content %}
 <h1>Voice</h1>
-<div class="empty">
-  <p>No voice profile yet.</p>
-  <p class="muted">The voice profile is built from decisions and meeting transcripts.</p>
+
+{% if msg == 'saved' %}
+<p class="muted" style="margin-bottom:0.75rem">Profile saved.</p>
+{% elif msg == 'restored' %}
+<p class="muted" style="margin-bottom:0.75rem">Earlier version restored.</p>
+{% endif %}
+
+<h2 style="margin-bottom:0.5rem">Voice profile</h2>
+<form method="post" action="/voice/save">
+  <textarea name="profile_text" rows="10"
+    placeholder="Describe the founder's voice, tone, style and persona here. This is used when drafting content."
+    style="width:100%;box-sizing:border-box;font-family:inherit;margin-bottom:0.5rem">{{ current_text }}</textarea>
+  <div style="display:flex;gap:0.75rem;align-items:center">
+    <input type="text" name="change_note" placeholder="What changed? (optional)"
+      style="flex:1;max-width:400px">
+    <button type="submit" class="primary">Save</button>
+  </div>
+</form>
+
+{% if versions %}
+<h2 style="margin-top:2rem;margin-bottom:0.75rem">Version history ({{ versions | length }})</h2>
+{% for v in versions %}
+<div class="card" style="margin-bottom:0.75rem">
+  <div style="display:flex;justify-content:space-between;align-items:baseline;gap:0.5rem;margin-bottom:0.25rem">
+    <span class="mono" style="font-size:0.85rem">
+      {{ (v.created_at | int) | strftime }}
+      {% if loop.first %}&middot; <strong>current</strong>{% endif %}
+    </span>
+    {% if not loop.first %}
+    <form method="post" action="/voice/restore/{{ v.id }}"
+      onsubmit="return confirm('Restore this version as the current profile?')">
+      <button class="small" type="submit">Restore</button>
+    </form>
+    {% endif %}
+  </div>
+  {% if v.change_note %}
+  <p style="margin:0 0 0.5rem">{{ v.change_note }}</p>
+  {% endif %}
+  {% if v.diff %}
+  <details>
+    <summary class="muted" style="cursor:pointer;font-size:0.85rem">What changed</summary>
+    <div style="margin-top:0.4rem;font-size:0.85rem">
+    {% for line in v.diff %}
+    <div style="font-family:monospace;padding:1px 4px;background:{% if line.sign == '+' %}var(--added-bg,rgba(0,180,0,0.1)){% else %}var(--removed-bg,rgba(200,0,0,0.1)){% endif %}">
+      {{ line.sign }} {{ line.text }}
+    </div>
+    {% endfor %}
+    </div>
+  </details>
+  {% endif %}
+  <details style="margin-top:0.5rem">
+    <summary class="muted" style="cursor:pointer;font-size:0.85rem">View full profile</summary>
+    <pre style="margin-top:0.5rem;white-space:pre-wrap;font-size:0.85rem;font-family:inherit">{{ v.profile_text or '(empty)' }}</pre>
+  </details>
 </div>
+{% endfor %}
+{% else %}
+<div class="empty" style="margin-top:1.5rem">
+  <p>No version history yet.</p>
+  <p class="muted">Save the profile above to start tracking changes.</p>
+</div>
+{% endif %}
 {% endblock %}

@@ -1,4 +1,6 @@
+import json
 import re
+import uuid
 from contextlib import asynccontextmanager
 from typing import AsyncGenerator
 
@@ -41,10 +43,17 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
 app = FastAPI(title="Content Bot", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+def _strftime(ts: float) -> str:
+    import datetime
+    return datetime.datetime.fromtimestamp(float(ts)).strftime("%Y-%m-%d %H:%M")
+
+
 templates = Jinja2Templates(directory=TEMPLATES_DIR)
 templates.env.filters["ms_to_time"] = _ms_to_time
 templates.env.filters["highlight"] = _highlight
 templates.env.filters["fromjson"] = __import__("json").loads
+templates.env.filters["strftime"] = _strftime
+templates.env.filters["tojson"] = __import__("json").dumps
 
 
 @app.get("/")
@@ -123,6 +132,26 @@ async def knowledge(request: Request):
     )
 
 
+@app.get("/knowledge/{topic_id}")
+async def knowledge_topic(request: Request, topic_id: int):
+    topics = db.get_topics()
+    topic = next((t for t in topics if t["id"] == topic_id), None)
+    if not topic:
+        raise HTTPException(status_code=404, detail="Topic not found")
+    cues = db.get_topic_cues(topic_id, limit=200)
+    return templates.TemplateResponse(
+        request=request, name="knowledge_topic.html",
+        context={"active_tab": "knowledge", "topic": topic, "cues": cues},
+    )
+
+
+@app.post("/knowledge/{topic_id}/brief")
+async def knowledge_brief(topic_id: int):
+    from app.knowledge.briefer import generate_brief
+    generate_brief(topic_id)
+    return RedirectResponse(url=f"/knowledge/{topic_id}", status_code=303)
+
+
 @app.post("/library/{video_id}/enrich")
 async def library_enrich(video_id: str):
     from app.ingest.enricher import enrich_video
@@ -132,18 +161,243 @@ async def library_enrich(video_id: str):
     return RedirectResponse(url=f"/library/{video_id}/transcript", status_code=303)
 
 
+# ----- Decisions -----
+
+_CAT_LABELS = {
+    "format": "Format and length",
+    "voice": "Voice and tone",
+    "persona": "Persona and positioning",
+    "focus": "Topics and focus",
+    "process": "Posting and process",
+    "other": "Other",
+}
+
+
 @app.get("/decisions")
-async def decisions(request: Request):
+async def decisions(request: Request, msg: str = ""):
+    all_dec = db.list_decisions()
+    active = [d for d in all_dec if d["status"] == "active"]
+    pending = db.list_pending()
+    old = [d for d in all_dec if d["status"] not in ("active", "pending")]
+    grouped: dict[str, list] = {k: [] for k in _CAT_LABELS}
+    for d in active:
+        cat = d["cat"] if d["cat"] in _CAT_LABELS else "other"
+        grouped[cat].append(d)
     return templates.TemplateResponse(
-        request=request, name="decisions.html", context={"active_tab": "decisions"}
+        request=request, name="decisions.html",
+        context={
+            "active_tab": "decisions",
+            "grouped": grouped,
+            "cat_labels": _CAT_LABELS,
+            "pending": pending,
+            "old": old,
+            "msg": msg,
+        },
     )
 
+
+@app.post("/decisions/extract")
+async def decisions_extract(
+    request: Request,
+    file: UploadFile | None = File(default=None),
+    pasted: str = Form(default=""),
+    meeting_date: str = Form(...),
+):
+    if file and file.filename:
+        raw = await file.read()
+        try:
+            text = raw.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            text = raw.decode("latin-1")
+        source = file.filename
+    elif pasted.strip():
+        text = pasted
+        source = "Pasted notes"
+    else:
+        return RedirectResponse(url="/decisions?msg=no_input", status_code=303)
+
+    from app.decisions.extractor import extract_decisions, parse_meeting
+    cues = parse_meeting(text)
+    if not cues:
+        return RedirectResponse(url="/decisions?msg=empty_file", status_code=303)
+
+    existing = [dict(d) for d in db.list_decisions(status_filter="active")]
+    result = extract_decisions(cues, meeting_date, existing)
+
+    if not result["ok"]:
+        return RedirectResponse(url="/decisions?msg=extract_failed", status_code=303)
+
+    return templates.TemplateResponse(
+        request=request, name="decisions_review.html",
+        context={
+            "active_tab": "decisions",
+            "items": result["items"],
+            "meeting_date": meeting_date,
+            "source": source,
+            "cat_labels": _CAT_LABELS,
+            "existing_map": {d["id"]: d for d in existing},
+        },
+    )
+
+
+@app.post("/decisions/save")
+async def decisions_save(request: Request):
+    form = await request.form()
+    try:
+        meta = json.loads(form.get("meta", "[]"))
+    except (json.JSONDecodeError, TypeError):
+        meta = []
+
+    meeting_date = str(form.get("meeting_date", ""))
+    source = str(form.get("source", ""))
+    voice_changed = False
+    voice_notes = []
+
+    for i, item in enumerate(meta):
+        if not form.get(f"keep_{i}"):
+            continue
+        subject = (str(form.get(f"subject_{i}") or item.get("subject", ""))).strip()
+        cat = str(form.get(f"cat_{i}") or item.get("cat", "other"))
+        text = (str(form.get(f"text_{i}") or item.get("text", ""))).strip()
+        if not text:
+            continue
+
+        relation = item.get("relation", "new")
+        with_ids = item.get("with_ids", [])
+        why = item.get("why", "")
+        who = item.get("who", "?")
+        source_quote = item.get("source_quote", "")
+        note = item.get("note", "")
+        choice = str(form.get(f"choice_{i}", "later")) if relation == "conflict" else None
+
+        if relation == "same":
+            continue
+
+        new_id = "d-" + str(uuid.uuid4())[:8]
+        status = "active"
+        clash: list[str] = []
+
+        if relation == "conflict" and with_ids:
+            if choice == "old":
+                status = "dropped"
+            elif choice == "later":
+                status = "pending"
+                clash = with_ids
+            # choice=="new" or "both": status stays active, handle old below
+
+        db.add_decision(
+            id=new_id,
+            subject=subject,
+            cat=cat,
+            text=text,
+            who=who,
+            date=meeting_date,
+            status=status,
+            clash=clash,
+            source_quote=source_quote,
+            why=why,
+            note=note,
+        )
+
+        if relation == "conflict" and with_ids and status == "active":
+            if choice == "new":
+                for old_id in with_ids:
+                    db.update_decision(old_id, status="replaced", replaced_by=new_id, clash=[])
+            elif choice == "both":
+                for old_id in with_ids:
+                    db.update_decision(old_id, clash=[])
+
+        if cat in ("voice", "persona") and status == "active":
+            voice_changed = True
+            voice_notes.append(text)
+
+    if voice_changed:
+        latest = db.get_latest_voice_profile()
+        profile_text = latest["profile_text"] if latest else ""
+        note_text = "Meeting {}: {}".format(meeting_date, " / ".join(voice_notes[:3]))
+        db.add_voice_version(profile_text, note_text)
+
+    return RedirectResponse(url="/decisions?msg=saved", status_code=303)
+
+
+@app.post("/decisions/{decision_id}/toggle")
+async def decisions_toggle(decision_id: str):
+    row = db.get_decision(decision_id)
+    if row:
+        new_status = "off" if row["status"] == "active" else "active"
+        db.update_decision(decision_id, status=new_status, clash=[])
+    return RedirectResponse(url="/decisions", status_code=303)
+
+
+@app.post("/decisions/{decision_id}/settle")
+async def decisions_settle(decision_id: str, choice: str = Form(...)):
+    row = db.get_decision(decision_id)
+    if not row:
+        return RedirectResponse(url="/decisions", status_code=303)
+    clash_ids = json.loads(row["clash"] or "[]")
+    if choice == "keep_new":
+        db.update_decision(decision_id, status="active", clash=[])
+        for old_id in clash_ids:
+            db.update_decision(old_id, status="replaced", replaced_by=decision_id, clash=[])
+    elif choice == "keep_old":
+        db.update_decision(decision_id, status="dropped", clash=[])
+    elif choice == "keep_both":
+        db.update_decision(decision_id, status="active", clash=[])
+        for old_id in clash_ids:
+            db.update_decision(old_id, clash=[])
+    return RedirectResponse(url="/decisions", status_code=303)
+
+
+@app.post("/decisions/{decision_id}/delete")
+async def decisions_delete(decision_id: str):
+    db.delete_decision(decision_id)
+    return RedirectResponse(url="/decisions", status_code=303)
+
+
+# ----- Voice -----
 
 @app.get("/voice")
-async def voice(request: Request):
+async def voice(request: Request, msg: str = ""):
+    from app.voice.profile import get_latest, diff_lines
+    current = get_latest()
+    versions_raw = db.list_voice_versions(limit=20)
+    versions = [dict(v) for v in versions_raw]
+    # Attach diff to each version (vs previous)
+    for i, v in enumerate(versions):
+        prev = versions[i + 1] if i + 1 < len(versions) else None
+        v["diff"] = diff_lines(prev["profile_text"] if prev else "", v["profile_text"])
     return templates.TemplateResponse(
-        request=request, name="voice.html", context={"active_tab": "voice"}
+        request=request, name="voice.html",
+        context={
+            "active_tab": "voice",
+            "current_text": current["text"],
+            "versions": versions,
+            "msg": msg,
+        },
     )
+
+
+@app.post("/voice/save")
+async def voice_save(profile_text: str = Form(...), change_note: str = Form(default="")):
+    from app.voice.profile import save_version
+    save_version(profile_text.strip(), change_note.strip() or "Profile updated")
+    return RedirectResponse(url="/voice?msg=saved", status_code=303)
+
+
+@app.post("/voice/restore/{version_id}")
+async def voice_restore(version_id: str):
+    with db.get_db() as conn:
+        row = conn.execute(
+            "SELECT * FROM voice_versions WHERE id=?", (version_id,)
+        ).fetchone()
+    if row:
+        db.add_voice_version(
+            row["profile_text"],
+            "Restored version from {}".format(
+                __import__("datetime").datetime.fromtimestamp(row["created_at"]).strftime("%Y-%m-%d %H:%M")
+            ),
+        )
+    return RedirectResponse(url="/voice?msg=restored", status_code=303)
 
 
 @app.get("/ask")

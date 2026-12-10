@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}{{ topic.name }} - Knowledge - Content Bot{% endblock %}
+{% block content %}
+<p style="margin-bottom:0.75rem"><a href="/knowledge">← Knowledge</a></p>
+<div style="display:flex;align-items:baseline;justify-content:space-between;gap:1rem;flex-wrap:wrap">
+  <h1 style="margin:0">{{ topic.name }}</h1>
+  <span class="muted" style="font-size:0.85rem">
+    {{ topic.cue_count }} line{{ 's' if topic.cue_count != 1 }}
+    &middot; {{ topic.video_count }} video{{ 's' if topic.video_count != 1 }}
+  </span>
+</div>
+
+{% if topic.brief %}
+<div class="card" style="margin-top:1rem;background:var(--surface-alt,var(--surface))">
+  <p style="margin:0">{{ topic.brief }}</p>
+  <p style="margin-top:0.5rem;margin-bottom:0">
+    <form method="post" action="/knowledge/{{ topic.id }}/brief" style="display:inline">
+      <button class="small" type="submit">Regenerate brief</button>
+    </form>
+  </p>
+</div>
+{% else %}
+<div style="margin-top:1rem">
+  <form method="post" action="/knowledge/{{ topic.id }}/brief">
+    <button class="small" type="submit">Generate brief with AI</button>
+  </form>
+</div>
+{% endif %}
+
+{% if not cues %}
+<div class="empty" style="margin-top:1.5rem">
+  <p>No lines tagged with this topic yet.</p>
+</div>
+{% else %}
+<p class="muted" style="margin-top:1.5rem;margin-bottom:0.75rem">Lines in this topic</p>
+
+{% set ns = namespace(last_video="") %}
+{% for cue in cues %}
+{% if cue.video_id != ns.last_video %}
+{% set ns.last_video = cue.video_id %}
+<div style="margin-top:1.25rem;margin-bottom:0.25rem;font-size:0.85rem" class="muted">
+  <a href="/library/{{ cue.video_id }}/transcript">{{ cue.video_title }}</a>
+  &middot; {{ cue.video_date }}
+</div>
+{% endif %}
+<div class="card" style="margin-bottom:0.4rem;padding:0.5rem 0.75rem">
+  <div style="display:flex;align-items:baseline;gap:0.75rem">
+    <span class="mono muted" style="font-size:0.8rem;white-space:nowrap">
+      <a href="/library/{{ cue.video_id }}/transcript#cue-{{ cue.idx }}" class="muted">{{ cue.start_ms | ms_to_time }}</a>
+    </span>
+    {% if cue.speaker %}
+    <strong style="font-size:0.85rem">{{ cue.speaker }}</strong>
+    {% endif %}
+    <span>{{ cue.text }}</span>
+  </div>
+</div>
+{% endfor %}
+{% endif %}
+{% endblock %}

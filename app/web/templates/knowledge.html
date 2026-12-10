@@ -17,7 +17,8 @@
 </p>
 
 {% for topic in topics %}
-<div class="card">
+<a href="/knowledge/{{ topic.id }}" style="text-decoration:none;color:inherit">
+<div class="card" style="cursor:pointer">
   <div class="row" style="justify-content:space-between">
     <strong>{{ topic.name }}</strong>
     <span class="muted" style="font-size:0.85rem">
@@ -29,6 +30,7 @@
   <p class="muted" style="margin-top:0.4rem;font-size:0.875rem">{{ topic.brief }}</p>
   {% endif %}
 </div>
+</a>
 {% endfor %}
 {% endif %}
 {% endblock %}

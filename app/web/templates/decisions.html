@@ -2,8 +2,127 @@
 {% block title %}Decisions - Content Bot{% endblock %}
 {% block content %}
 <h1>Decisions</h1>
-<div class="empty">
-  <p>No decisions recorded yet.</p>
-  <p class="muted">Upload a meeting transcript to extract content rules.</p>
+
+{% if msg == 'saved' %}
+<p class="muted" style="margin-bottom:0.75rem">Decisions saved.</p>
+{% elif msg == 'no_input' %}
+<p style="color:var(--warn,#c05000);margin-bottom:0.75rem">Add a file or paste the meeting notes, and give the meeting date.</p>
+{% elif msg == 'empty_file' %}
+<p style="color:var(--warn,#c05000);margin-bottom:0.75rem">The file looks empty.</p>
+{% elif msg == 'extract_failed' %}
+<p style="color:var(--warn,#c05000);margin-bottom:0.75rem">Could not extract decisions. Check that the AI model is running.</p>
+{% endif %}
+
+{# Pending contradiction cards #}
+{% if pending %}
+<h2 style="margin-bottom:0.5rem">Needs your call ({{ pending | length }})</h2>
+<p class="muted" style="margin-bottom:0.75rem">These decisions contradict an earlier rule. Choose which should apply.</p>
+{% for d in pending %}
+{% set clash_ids = d.clash | fromjson %}
+<div class="card" style="border-left:3px solid var(--warn,#c05000);margin-bottom:0.75rem">
+  <strong>{{ d.subject }}</strong>
+  <p style="margin:0.25rem 0">{{ d.text }}</p>
+  <p class="mono muted" style="font-size:0.8rem;margin-bottom:0.5rem">
+    {{ d.date or 'undated' }} &middot; {{ d.who or '?' }}
+    {% if d.why %}&middot; {{ d.why }}{% endif %}
+  </p>
+  <form method="post" action="/decisions/{{ d.id }}/settle" style="display:flex;flex-wrap:wrap;gap:0.5rem">
+    <input type="hidden" name="choice" value="keep_new">
+    <button class="small primary" type="submit" onclick="this.form.choice.value='keep_new'">Use this one</button>
+    <button class="small" type="submit" onclick="this.form.choice.value='keep_old'">Keep the earlier one</button>
+    <button class="small" type="submit" onclick="this.form.choice.value='keep_both'">Both apply</button>
+  </form>
 </div>
+{% endfor %}
+{% endif %}
+
+{# Meeting upload section #}
+<details style="margin-bottom:1.5rem">
+  <summary style="cursor:pointer;font-weight:600;padding:0.5rem 0">Add a meeting</summary>
+  <div class="card" style="margin-top:0.5rem">
+    <form method="post" action="/decisions/extract" enctype="multipart/form-data">
+      <div style="margin-bottom:0.75rem">
+        <label style="display:block;margin-bottom:0.25rem;font-size:0.875rem">Meeting date</label>
+        <input type="date" name="meeting_date" required>
+      </div>
+      <div style="margin-bottom:0.75rem">
+        <label style="display:block;margin-bottom:0.25rem;font-size:0.875rem">Upload transcript or notes (SRT, VTT, or plain text)</label>
+        <input type="file" name="file" accept=".srt,.vtt,.txt">
+      </div>
+      <div style="margin-bottom:0.75rem">
+        <label style="display:block;margin-bottom:0.25rem;font-size:0.875rem">Or paste the notes</label>
+        <textarea name="pasted" rows="4" placeholder="Paste meeting notes here..." style="width:100%;box-sizing:border-box"></textarea>
+      </div>
+      <button type="submit">Extract decisions</button>
+    </form>
+  </div>
+</details>
+
+{# Decisions in force #}
+{% set any_active = grouped.values() | sum(start=[]) | list | length %}
+{% if any_active %}
+<h2 style="margin-bottom:0.75rem">In force ({{ any_active }})</h2>
+{% for cat_key, cat_label in cat_labels.items() %}
+{% if grouped[cat_key] %}
+<h3 style="margin-bottom:0.5rem;margin-top:1rem">{{ cat_label }}</h3>
+{% for d in grouped[cat_key] %}
+<div class="card" style="margin-bottom:0.5rem">
+  <div style="display:flex;justify-content:space-between;align-items:baseline;gap:0.5rem">
+    <strong>{{ d.subject }}</strong>
+    <span class="mono muted" style="font-size:0.75rem;white-space:nowrap">{{ d.date or 'undated' }}</span>
+  </div>
+  <p style="margin:0.25rem 0">{{ d.text }}</p>
+  <p class="mono muted" style="font-size:0.8rem;margin-bottom:0.5rem">{{ d.who or '?' }}</p>
+  {% if d.source_quote %}
+  <details style="margin-bottom:0.5rem">
+    <summary class="muted" style="cursor:pointer;font-size:0.8rem">Show source</summary>
+    <div class="mono muted" style="font-size:0.8rem;margin-top:0.25rem;padding:0.4rem 0.5rem;background:var(--surface-alt,var(--bg));border-radius:4px">{{ d.source_quote }}</div>
+  </details>
+  {% endif %}
+  <div style="display:flex;gap:0.5rem">
+    <form method="post" action="/decisions/{{ d.id }}/toggle" style="display:inline">
+      <button class="small" type="submit">Switch off</button>
+    </form>
+    <form method="post" action="/decisions/{{ d.id }}/delete" style="display:inline"
+      onsubmit="return confirm('Delete this decision?')">
+      <button class="small" type="submit">Delete</button>
+    </form>
+  </div>
+</div>
+{% endfor %}
+{% endif %}
+{% endfor %}
+{% else %}
+<div class="empty">
+  <p>No decisions in force yet.</p>
+  <p class="muted">Add a meeting above and the rules it set appear here.</p>
+</div>
+{% endif %}
+
+{# Historical decisions #}
+{% if old %}
+<details style="margin-top:1.5rem">
+  <summary style="cursor:pointer;font-weight:600;padding:0.5rem 0">Earlier decisions ({{ old | length }})</summary>
+  {% for d in old %}
+  <div class="card" style="margin-top:0.5rem;opacity:0.7">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:0.5rem">
+      <strong>{{ d.subject }}</strong>
+      <span class="mono muted" style="font-size:0.75rem">{{ d.status }}</span>
+    </div>
+    <p style="margin:0.25rem 0">{{ d.text }}</p>
+    <p class="mono muted" style="font-size:0.8rem;margin-bottom:0.5rem">{{ d.date or 'undated' }} &middot; {{ d.who or '?' }}</p>
+    {% if d.status == 'off' %}
+    <form method="post" action="/decisions/{{ d.id }}/toggle" style="display:inline">
+      <button class="small" type="submit">Switch back on</button>
+    </form>
+    {% endif %}
+    <form method="post" action="/decisions/{{ d.id }}/delete" style="display:inline"
+      onsubmit="return confirm('Delete this decision?')">
+      <button class="small" type="submit">Delete</button>
+    </form>
+  </div>
+  {% endfor %}
+</details>
+{% endif %}
+
 {% endblock %}

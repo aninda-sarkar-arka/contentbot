@@ -8,7 +8,7 @@ from typing import Generator
 
 import app.config as config
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 
 def _connect() -> sqlite3.Connection:
@@ -47,6 +47,22 @@ def init_db() -> None:
                 )
             except sqlite3.OperationalError:
                 pass
+        if version < 3:
+            for col, defn in [
+                ("subject", "TEXT NOT NULL DEFAULT ''"),
+                ("cat", "TEXT NOT NULL DEFAULT 'other'"),
+                ("who", "TEXT NOT NULL DEFAULT ''"),
+                ("clash", "TEXT NOT NULL DEFAULT '[]'"),
+                ("replaced_by", "TEXT NOT NULL DEFAULT ''"),
+                ("why", "TEXT NOT NULL DEFAULT ''"),
+                ("note", "TEXT NOT NULL DEFAULT ''"),
+                ("source_quote", "TEXT NOT NULL DEFAULT ''"),
+            ]:
+                try:
+                    conn.execute(f"ALTER TABLE decisions ADD COLUMN {col} {defn}")
+                except sqlite3.OperationalError:
+                    pass
+        if version < SCHEMA_VERSION:
             conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
         conn.commit()
     finally:
@@ -306,3 +322,120 @@ def list_upload_log(limit: int = 50) -> list[sqlite3.Row]:
         return conn.execute(
             "SELECT * FROM upload_log ORDER BY created_at DESC LIMIT ?", (limit,)
         ).fetchall()
+
+
+# ----- Decisions -----
+
+def add_decision(
+    id: str,
+    subject: str,
+    cat: str,
+    text: str,
+    who: str,
+    date: str,
+    status: str,
+    clash: list[str],
+    source_quote: str = "",
+    source_video_id: str | None = None,
+    why: str = "",
+    note: str = "",
+    replaced_by: str = "",
+) -> None:
+    with get_db() as conn:
+        conn.execute(
+            """INSERT INTO decisions
+               (id, subject, cat, text, who, attribute, value, source_video_id,
+                source_cue_ids, source_quote, date, status, clash, replaced_by,
+                why, note, created_at)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (id, subject, cat, text, who, subject, text, source_video_id,
+             "[]", source_quote, date, status, json.dumps(clash),
+             replaced_by, why, note, time.time()),
+        )
+
+
+def get_decision(id: str) -> sqlite3.Row | None:
+    with get_db() as conn:
+        return conn.execute("SELECT * FROM decisions WHERE id=?", (id,)).fetchone()
+
+
+def list_decisions(status_filter: str | None = None) -> list[sqlite3.Row]:
+    with get_db() as conn:
+        if status_filter:
+            return conn.execute(
+                "SELECT * FROM decisions WHERE status=? ORDER BY created_at DESC",
+                (status_filter,),
+            ).fetchall()
+        return conn.execute(
+            "SELECT * FROM decisions ORDER BY created_at DESC"
+        ).fetchall()
+
+
+def update_decision(id: str, **kwargs: object) -> None:
+    allowed = {"subject", "cat", "text", "who", "date", "status", "clash",
+               "replaced_by", "why", "note"}
+    updates = {k: v for k, v in kwargs.items() if k in allowed}
+    if not updates:
+        return
+    if "clash" in updates:
+        updates["clash"] = json.dumps(updates["clash"])
+    set_clause = ", ".join(f"{k}=?" for k in updates)
+    with get_db() as conn:
+        conn.execute(
+            f"UPDATE decisions SET {set_clause} WHERE id=?",
+            (*updates.values(), id),
+        )
+
+
+def delete_decision(id: str) -> None:
+    with get_db() as conn:
+        conn.execute("DELETE FROM decisions WHERE id=?", (id,))
+
+
+def list_pending() -> list[sqlite3.Row]:
+    """Return decisions awaiting contradiction resolution (status=pending)."""
+    with get_db() as conn:
+        return conn.execute(
+            "SELECT * FROM decisions WHERE status='pending' ORDER BY created_at DESC"
+        ).fetchall()
+
+
+# ----- Voice versions -----
+
+def add_voice_version(
+    profile_text: str,
+    change_note: str,
+    source_video_id: str | None = None,
+) -> str:
+    vid = str(uuid.uuid4())
+    with get_db() as conn:
+        conn.execute(
+            """INSERT INTO voice_versions (id, created_at, source_video_id, profile_text, change_note)
+               VALUES (?,?,?,?,?)""",
+            (vid, time.time(), source_video_id, profile_text, change_note),
+        )
+    return vid
+
+
+def list_voice_versions(limit: int = 20) -> list[sqlite3.Row]:
+    with get_db() as conn:
+        return conn.execute(
+            "SELECT * FROM voice_versions ORDER BY created_at DESC LIMIT ?", (limit,)
+        ).fetchall()
+
+
+def get_latest_voice_profile() -> sqlite3.Row | None:
+    with get_db() as conn:
+        return conn.execute(
+            "SELECT * FROM voice_versions ORDER BY created_at DESC LIMIT 1"
+        ).fetchone()
+
+
+# ----- Topic brief -----
+
+def update_topic_brief(topic_id: int, brief: str) -> None:
+    with get_db() as conn:
+        conn.execute(
+            "UPDATE topics SET brief=?, brief_updated_at=? WHERE id=?",
+            (brief.strip(), time.time(), topic_id),
+        )

@@ -15,7 +15,7 @@ Rules for using this file
 | 0 | Skeleton | done | - |
 | 1 | Library and search, no AI | done | nothing |
 | 2 | Local model: titles, topics, names | done | - |
-| 3 | Knowledge, decisions, voice history | not started | nothing |
+| 3 | Knowledge, decisions, voice history | done | nothing |
 | 4 | Ask | not started | nothing |
 | 5 | Auto-fetch new videos | not started | nothing |
 | 6 | Optional extras | not started | decision on each |
@@ -110,12 +110,29 @@ Exit: importing a new file produces a title, summary, topics and Q and A, all ci
 
 ## Phase 3: knowledge, decisions, voice history (2 to 3 sessions)
 
-- [ ] Knowledge tabs: one per topic, with the lines, timeline, and a brief that cites lines
-- [ ] Decisions: extraction from meeting files, contradiction cards with keep new, keep old, keep both
-- [ ] Voice: profile versions with change notes, history view
-- [ ] Meeting files update the voice profile when tone changes
+- [x] Knowledge tabs: one per topic, with the lines, timeline, and a brief that cites lines
+- [x] Decisions: extraction from meeting files, contradiction cards with keep new, keep old, keep both
+- [x] Voice: profile versions with change notes, history view
+- [x] Meeting files update the voice profile when tone changes
 
 Exit: a second meeting file with a changed rule raises a contradiction card; the voice page shows both versions.
+
+### Phase 3 task list
+
+1. [x] Schema migration v3: add subject, cat, who, clash, replaced_by, why, note, source_quote to decisions table
+2. [x] app/db.py: add_decision, get_decision, list_decisions, update_decision, delete_decision, list_pending; add_voice_version, list_voice_versions, get_latest_voice_profile, update_topic_brief
+3. [x] app/decisions/__init__.py + extractor.py: shortened MEETING_RULES prompt, extract_decisions(cues, date, existing, provider)
+4. [x] tests/test_decisions.py: extraction finds rules, conflict tagged, out-of-range lines clamped, LLM failure returns ok=False
+5. [x] app/knowledge/briefer.py: brief generation for a topic using LLM
+6. [x] app/voice/__init__.py + profile.py: save_version, list_versions, get_latest, diff_lines
+7. [x] tests/test_voice.py: save version, list versions, get_latest, diff_lines
+8. [x] app/main.py: GET /knowledge/{id}, POST /knowledge/{id}/brief, GET /decisions, POST /decisions/extract, POST /decisions/save, POST /decisions/{id}/toggle, POST /decisions/{id}/delete, POST /decisions/{id}/settle, GET /voice, POST /voice/save
+9. [x] app/web/templates/knowledge.html: topic cards link to detail page
+10. [x] app/web/templates/knowledge_topic.html: cue lines for a topic, brief, generate-brief button
+11. [x] app/web/templates/decisions.html: pending cards, decisions in force by category, meeting upload, manual entry
+12. [x] app/web/templates/decisions_review.html: review form with per-item checkboxes, conflict resolution
+13. [x] app/web/templates/voice.html: profile editor, version history with diff, restore button
+14. [x] pytest (all pass); update SESSION_LOG; commit
 
 ## Phase 4: Ask (1 to 2 sessions)
 

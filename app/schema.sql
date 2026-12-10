@@ -65,13 +65,21 @@ CREATE TABLE IF NOT EXISTS qa (
 
 CREATE TABLE IF NOT EXISTS decisions (
     id TEXT PRIMARY KEY,
+    subject TEXT NOT NULL DEFAULT '',
+    cat TEXT NOT NULL DEFAULT 'other',
     text TEXT NOT NULL,
+    who TEXT NOT NULL DEFAULT '',
     attribute TEXT NOT NULL DEFAULT '',
     value TEXT NOT NULL DEFAULT '',
     source_video_id TEXT REFERENCES videos(id) ON DELETE SET NULL,
     source_cue_ids TEXT NOT NULL DEFAULT '[]',
+    source_quote TEXT NOT NULL DEFAULT '',
     date TEXT,
     status TEXT NOT NULL DEFAULT 'active',
+    clash TEXT NOT NULL DEFAULT '[]',
+    replaced_by TEXT NOT NULL DEFAULT '',
+    why TEXT NOT NULL DEFAULT '',
+    note TEXT NOT NULL DEFAULT '',
     created_at REAL NOT NULL
 );
 
