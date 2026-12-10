@@ -29,6 +29,35 @@ Agent: <which tool or model>   Phase: <number and name>
 
 ---
 
+## Session 5: 2026-12-10, Phase 4 - Ask
+Agent: Claude Sonnet 4.6 (Claude Code)   Phase: 4 - Ask
+
+### Done
+- app/ask/retriever.py: retrieve() wraps db.search_cues to find matching lines
+- app/ask/drafter.py: draft() builds prompt from voice profile + active decisions + retrieved lines; check_verbatim() flags quoted strings not in retrieved lines
+- app/db.py: get_cues_by_ids() for showing cited lines after draft
+- tests/test_ask.py: 6 tests - verbatim check (flags fabricated, passes real, no quotes ok), draft returns ok result, fabricated quote flagged, ask history stored
+- app/main.py: GET /ask (form + result by result_id + history), POST /ask (retrieve, draft, store, redirect)
+- ask.html: request textarea, mode radio (reel/post), draft result card with copy button, cited lines with timestamps, flagged-quote warning, ask history list
+
+### Pending
+- Phase 5: auto-fetch (yt-dlp)
+- Phase 6: optional extras
+
+### Issues
+- None. 64 tests pass.
+
+### Decisions
+- Verbatim check compares against the lines passed to the LLM (not all cues) - fabrication is defined as a quote not in the provided retrieval context
+- Draft uses FTS search for retrieval (meaning search deferred to Phase 6)
+- History uses existing history table (kind="ask") with answer field storing JSON
+
+### State
+- Tests: 64 passed, 0 failed
+- Last commit: f6661b0 Phase 3 (Phase 4 not yet committed)
+
+---
+
 ## Session 4: 2026-12-10, Phase 3 - knowledge, decisions, voice history
 Agent: Claude Sonnet 4.6 (Claude Code)   Phase: 3 - Knowledge, decisions, voice history
 

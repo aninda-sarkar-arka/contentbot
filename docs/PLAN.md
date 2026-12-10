@@ -16,7 +16,7 @@ Rules for using this file
 | 1 | Library and search, no AI | done | nothing |
 | 2 | Local model: titles, topics, names | done | - |
 | 3 | Knowledge, decisions, voice history | done | nothing |
-| 4 | Ask | not started | nothing |
+| 4 | Ask | done | nothing |
 | 5 | Auto-fetch new videos | not started | nothing |
 | 6 | Optional extras | not started | decision on each |
 
@@ -136,13 +136,23 @@ Exit: a second meeting file with a changed rule raises a contradiction card; the
 
 ## Phase 4: Ask (1 to 2 sessions)
 
-- [ ] Retrieval of matching real lines
-- [ ] Prompt from voice profile, active decisions, example lines
-- [ ] Draft plus citations; verbatim check strips or flags made-up quotes
-- [ ] Modes: reel idea, written post
-- [ ] History: last 10 asks with saved answers, show or hide, ask again, remove
+- [x] Retrieval of matching real lines
+- [x] Prompt from voice profile, active decisions, example lines
+- [x] Draft plus citations; verbatim check strips or flags made-up quotes
+- [x] Modes: reel idea, written post
+- [x] History: last 10 asks with saved answers, show or hide, ask again, remove
 
 Exit: asking for a reel idea returns a draft whose every cited line exists and prints exactly as stored; a test proves a fabricated quote is caught.
+
+### Phase 4 task list
+
+1. [x] app/ask/__init__.py + retriever.py: FTS retrieval wrapping db.search_cues
+2. [x] app/ask/drafter.py: ASK_SYSTEM prompt, draft(), check_verbatim() (flags quoted text not in retrieved lines)
+3. [x] app/db.py: get_cues_by_ids
+4. [x] tests/test_ask.py: check_verbatim flags fabricated, passes real quote, no quotes ok; draft returns draft+line_ids; history stored
+5. [x] app/main.py: GET /ask (shows form + result by result_id + history), POST /ask (retrieve, draft, store, redirect)
+6. [x] app/web/templates/ask.html: request form (mode selector), result with draft and cited lines, flagged-quote warning, history list
+7. [x] pytest (all pass); update SESSION_LOG; commit
 
 ## Phase 5: auto-fetch (2 sessions)
 

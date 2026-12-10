@@ -2,8 +2,129 @@
 {% block title %}Ask - Content Bot{% endblock %}
 {% block content %}
 <h1>Ask</h1>
-<div class="empty">
-  <p>Ask is not set up yet.</p>
-  <p class="muted">Ask writes reel and post ideas in the founder's own voice using real lines from the library.</p>
+
+<form method="post" action="/ask" style="margin-bottom:1.5rem">
+  <div style="margin-bottom:0.75rem">
+    <textarea name="query" rows="3" placeholder="What do you want to draft? e.g. reel idea about SMSF for first home buyers"
+      style="width:100%;box-sizing:border-box;font-family:inherit">{% if result_id and history_items %}{% for h in history_items %}{% if h.id == result_id %}{{ h.query }}{% endif %}{% endfor %}{% endif %}</textarea>
+  </div>
+  <div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap">
+    <label style="display:flex;align-items:center;gap:0.4rem">
+      <input type="radio" name="mode" value="reel" {% if not result or result.mode == 'reel' %}checked{% endif %}>
+      Reel idea
+    </label>
+    <label style="display:flex;align-items:center;gap:0.4rem">
+      <input type="radio" name="mode" value="post" {% if result and result.mode == 'post' %}checked{% endif %}>
+      Written post
+    </label>
+    <button type="submit" class="primary">Draft</button>
+  </div>
+</form>
+
+{% if result %}
+<hr style="margin:1.5rem 0;border:none;border-top:1px solid var(--border,#ddd)">
+
+{% if not result.ok %}
+<p style="color:var(--warn,#c05000);margin-bottom:1rem">
+  Could not generate a draft: {{ result.error or 'unknown error' }}.
+  Check that the AI model is running (CB_LLM_PROVIDER=ollama).
+</p>
+
+{% else %}
+
+{% if result.flagged %}
+<div style="border:1px solid var(--warn,#c05000);border-radius:6px;padding:0.75rem;margin-bottom:1rem">
+  <strong style="color:var(--warn,#c05000)">Fabricated quotes removed</strong>
+  <p class="muted" style="margin:0.25rem 0 0">
+    {{ result.flagged | length }} quoted string{{ 's' if result.flagged | length != 1 }} in this draft
+    {{ 'were' if result.flagged | length != 1 else 'was' }} not found in the library and {{ 'have' if result.flagged | length != 1 else 'has' }} been flagged.
+    Check before publishing.
+  </p>
+  <ul style="margin:0.5rem 0 0;padding-left:1.25rem">
+    {% for q in result.flagged %}
+    <li class="mono" style="font-size:0.85rem">{{ q }}</li>
+    {% endfor %}
+  </ul>
 </div>
+{% endif %}
+
+<div class="card" style="margin-bottom:1.25rem">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem">
+    <strong>Draft</strong>
+    <span class="tag">{{ 'Reel' if result.mode == 'reel' else 'Post' }}</span>
+  </div>
+  <div style="white-space:pre-wrap;line-height:1.6">{{ result.draft }}</div>
+  <p style="margin-top:0.75rem;margin-bottom:0">
+    <button type="button" onclick="navigator.clipboard.writeText(document.querySelector('.draft-text').textContent)" class="small">Copy</button>
+  </p>
+</div>
+
+<script>
+document.querySelectorAll('.card').forEach(function(c) {
+  if (c.querySelector('strong') && c.querySelector('strong').textContent === 'Draft') {
+    c.querySelector('div[style*="pre-wrap"]').classList.add('draft-text');
+  }
+});
+</script>
+
+{% if cited_cues %}
+<h3 style="margin-bottom:0.5rem">Lines this was drawn from</h3>
+{% set ns = namespace(last_video="") %}
+{% for cue in cited_cues %}
+{% if cue.video_id != ns.last_video %}
+{% set ns.last_video = cue.video_id %}
+<div class="muted" style="font-size:0.85rem;margin-top:0.75rem;margin-bottom:0.25rem">
+  <a href="/library/{{ cue.video_id }}/transcript">{{ cue.video_title }}</a>
+  &middot; {{ cue.video_date }}
+</div>
+{% endif %}
+<div class="card" style="padding:0.5rem 0.75rem;margin-bottom:0.3rem">
+  <div style="display:flex;align-items:baseline;gap:0.75rem">
+    <span class="mono muted" style="font-size:0.8rem;white-space:nowrap">
+      <a href="/library/{{ cue.video_id }}/transcript#cue-{{ cue.idx }}" class="muted">{{ cue.start_ms | ms_to_time }}</a>
+    </span>
+    {% if cue.speaker %}
+    <strong style="font-size:0.85rem">{{ cue.speaker }}</strong>
+    {% endif %}
+    <span>{{ cue.text }}</span>
+  </div>
+</div>
+{% endfor %}
+{% else %}
+<p class="muted" style="font-size:0.875rem">No lines cited (the model did not reference specific line IDs).</p>
+{% endif %}
+
+{% endif %}
+{% endif %}
+
+{% if history_items %}
+<hr style="margin:2rem 0;border:none;border-top:1px solid var(--border,#ddd)">
+<h2 style="margin-bottom:0.75rem">Recent asks</h2>
+{% for item in history_items %}
+{% set ans = item.answer | fromjson if item.answer else none %}
+<div class="card" style="margin-bottom:0.5rem;padding:0.6rem 0.75rem">
+  <div style="display:flex;justify-content:space-between;align-items:baseline;gap:0.5rem">
+    <a href="/ask?result_id={{ item.id }}" style="font-weight:600">{{ item.query }}</a>
+    <span style="display:flex;align-items:center;gap:0.5rem">
+      {% if ans and ans.mode %}
+      <span class="tag" style="font-size:0.75rem">{{ 'Reel' if ans.mode == 'reel' else 'Post' }}</span>
+      {% endif %}
+      <form method="post" action="/history/{{ item.id }}/delete" style="display:inline">
+        <button class="small" type="submit" title="Remove">&times;</button>
+      </form>
+    </span>
+  </div>
+  {% if ans and ans.draft %}
+  <p class="muted" style="margin:0.2rem 0 0;font-size:0.85rem">{{ ans.draft[:120] }}{% if ans.draft | length > 120 %}...{% endif %}</p>
+  {% endif %}
+</div>
+{% endfor %}
+{% else %}
+{% if not result %}
+<div class="empty" style="margin-top:1rem">
+  <p>No asks yet.</p>
+  <p class="muted">Type a request above and Draft it. The result stays in your history.</p>
+</div>
+{% endif %}
+{% endif %}
 {% endblock %}

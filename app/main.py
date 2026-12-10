@@ -401,10 +401,51 @@ async def voice_restore(version_id: str):
 
 
 @app.get("/ask")
-async def ask(request: Request):
+async def ask(request: Request, result_id: str = ""):
+    history_items = db.list_history("ask")
+    result = None
+    cited_cues: list = []
+    if result_id:
+        for item in history_items:
+            if item["id"] == result_id:
+                try:
+                    result = json.loads(item["answer"])
+                    if result.get("line_ids"):
+                        cited_cues = db.get_cues_by_ids(result["line_ids"])
+                except (json.JSONDecodeError, TypeError):
+                    pass
+                break
     return templates.TemplateResponse(
-        request=request, name="ask.html", context={"active_tab": "ask"}
+        request=request, name="ask.html",
+        context={
+            "active_tab": "ask",
+            "history_items": history_items,
+            "result": result,
+            "cited_cues": cited_cues,
+            "result_id": result_id,
+        },
     )
+
+
+@app.post("/ask")
+async def ask_post(query: str = Form(...), mode: str = Form(default="reel")):
+    from app.ask.retriever import retrieve
+    from app.ask.drafter import draft
+    retrieved = retrieve(query.strip())
+    result = draft(query.strip(), mode, retrieved)
+    answer_json = json.dumps({
+        "draft": result.get("draft", ""),
+        "line_ids": result.get("line_ids", []),
+        "flagged": result.get("flagged", []),
+        "mode": mode,
+        "ok": result.get("ok", False),
+        "error": result.get("error", ""),
+    })
+    db.upsert_history("ask", query.strip(), answer=answer_json)
+    items = db.list_history("ask")
+    latest = next((i for i in items if i["query"] == query.strip()), None)
+    redir = f"/ask?result_id={latest['id']}" if latest else "/ask"
+    return RedirectResponse(url=redir, status_code=303)
 
 
 @app.get("/history")

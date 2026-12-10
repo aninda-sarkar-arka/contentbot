@@ -433,6 +433,20 @@ def get_latest_voice_profile() -> sqlite3.Row | None:
 
 # ----- Topic brief -----
 
+def get_cues_by_ids(ids: list[int]) -> list[sqlite3.Row]:
+    if not ids:
+        return []
+    placeholders = ",".join("?" * len(ids))
+    with get_db() as conn:
+        return conn.execute(
+            f"""SELECT c.*, v.title AS video_title, v.date AS video_date
+               FROM cues c JOIN videos v ON v.id = c.video_id
+               WHERE c.id IN ({placeholders})
+               ORDER BY v.date DESC, c.idx""",
+            ids,
+        ).fetchall()
+
+
 def update_topic_brief(topic_id: int, brief: str) -> None:
     with get_db() as conn:
         conn.execute(
